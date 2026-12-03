@@ -30,9 +30,9 @@ export function quoteTotals(q:Quotation){
 }
 export function paymentSummary(q:Quotation){
  const t=quoteTotals(q),m=(n:number)=>new Intl.NumberFormat('ko-KR').format(n)+'원'
- if(t.installmentMonths)return '초기·추가 제작비 '+t.installmentMonths+'개월 분납 / 매월 '+m(t.installment)+' (마지막 회차 '+m(t.lastInstallment)+') / 월 관리비 별도 '+m(t.recurring)+' / 유상 관리 '+quotePaidMonths(q)+'개월. 제작비 분납은 착수월부터 매월 납부하며 중도 종료 시 미납 제작비 정산 조건은 별도 합의합니다.'
- if(q.billing?.mode==='once')return '초기·추가 비용 일시불 '+m(t.first)+' / 월 관리비 '+m(t.recurring)+' / 유상 관리 '+quotePaidMonths(q)+'개월'
- return q.billing?'계약금 '+m(t.deposit)+' / 중도금 '+m(t.middle)+' / 잔금 '+m(t.balance)+' / 월 관리비 '+m(t.recurring)+' / 유상 관리 '+quotePaidMonths(q)+'개월':'첫 결제 '+m(t.first)+' / 이후 월 '+m(t.recurring)
+ if(t.installmentMonths)return '초기·추가 제작비 '+t.installmentMonths+'개월 분납 / 매월 '+m(t.installment)+' (마지막 회차 '+m(t.lastInstallment)+') / 월 관리비 별도 '+m(t.recurring)+' / '+(q.billing?.freeMonths?'유상 관리 ':'정기 관리 ')+quotePaidMonths(q)+'개월. 제작비 분납은 착수월부터 매월 납부하며 중도 종료 시 미납 제작비 정산 조건은 별도 합의합니다.'
+ if(q.billing?.mode==='once')return '초기·추가 비용 일시불 '+m(t.first)+' / 월 관리비 '+m(t.recurring)+' / '+(q.billing?.freeMonths?'유상 관리 ':'정기 관리 ')+quotePaidMonths(q)+'개월'
+ return q.billing?'계약금 '+m(t.deposit)+' / 중도금 '+m(t.middle)+' / 잔금 '+m(t.balance)+' / 월 관리비 '+m(t.recurring)+' / '+(q.billing?.freeMonths?'유상 관리 ':'정기 관리 ')+quotePaidMonths(q)+'개월':'첫 결제 '+m(t.first)+' / 이후 월 '+m(t.recurring)
 }
 export function quoteServicesConsistent(q:Quotation){return q.channels.every(c=>channelAllowed(c,q))}
 export function validateQuotation(value:unknown):value is Quotation{
