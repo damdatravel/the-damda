@@ -1,7 +1,7 @@
 export const quoteStatuses={draft:'초안',sent:'전달',negotiating:'협의 중',accepted:'수락',closed:'종료'}
 export type QuoteLine={name:string;kind:'initial'|'monthly'|'extra';quantity:number;price:number;discountPercent?:number}
 export type ContractDraft={customerType:'individual'|'corporate';businessNumber:string;representative:string;signer:string;position:string;authority:'representative'|'delegate';authorityEvidence:string;publishing:boolean;media:string;usage:string;revenue:string;afterEnd:string;termination:string;authentication:'basic'|'identity';sealPreview:boolean}
-export type Quotation={billing?:{depositPercent:number;middlePercent:number;freeMonths:number;buildDays:number};websiteBuild?:boolean;recruitment?:boolean;maintenance?:boolean;contractDraft?:ContractDraft;number:string;date:string;validUntil:string;customer:string;contact:string;phone:string;email:string;website:string;ai:boolean;naver:boolean;situation:string;priorities:string;purpose:string;websites:number;queries:number;channels:string[];frequency:string;reportFrequency:string;consultation:string;startDate:string;months:number;scope:string;cooperation:string;payment:string;notes:string;vat:boolean;status:keyof typeof quoteStatuses;lines:QuoteLine[]}
+export type Quotation={schedule?:{name:string;start:number;end:number}[];billing?:{mode?:'staged'|'once'|'installment';installmentMonths?:number;depositPercent:number;middlePercent:number;freeMonths:number;buildDays:number};websiteBuild?:boolean;recruitment?:boolean;maintenance?:boolean;contractDraft?:ContractDraft;number:string;date:string;validUntil:string;customer:string;contact:string;phone:string;email:string;website:string;ai:boolean;naver:boolean;situation:string;priorities:string;purpose:string;websites:number;queries:number;channels:string[];frequency:string;reportFrequency:string;consultation:string;startDate:string;months:number;scope:string;cooperation:string;payment:string;notes:string;vat:boolean;status:keyof typeof quoteStatuses;lines:QuoteLine[]}
 export const quotationChannels=['네이버 AI 브리핑 화면 확인','네이버 쇼핑 AI 화면 확인','네이버 웹문서','네이버 블로그','네이버 카페','네이버 지역','네이버 쇼핑','네이버 검색어 트렌드','Gemini API','OpenAI API','Perplexity API','Claude API','Meta Model API','Meta AI 화면 확인','ChatGPT 수동 확인','구글 검색 수동 확인']
 export function channelAllowed(channel:string,scope:{ai:boolean;naver:boolean}){return quotationChannels.includes(channel)&&(channel.startsWith('네이버')?scope.naver:scope.ai)}
 export function changeQuoteServices(q:Quotation,ai:boolean,naver:boolean):Quotation{
@@ -13,12 +13,26 @@ export function quoteServiceName(q:Quotation){return [q.websiteBuild&&'홈페이
 export function quoteContractTitle(q:Quotation){return hasWebsiteServices(q)?quoteServiceName(q)+' 계약서':'검색·AI 발견 관리 서비스 계약서'}
 export function quoteLineAmount(l:QuoteLine){return Math.round(l.quantity*l.price*(100-(l.discountPercent??0))/100)}
 export function quotePaidMonths(q:Quotation){return Math.max(0,q.months-(q.billing?.freeMonths??0))}
+export function productionSchedule(q:Quotation){
+ if(!q.websiteBuild&&!q.recruitment)return []
+ const days=q.billing?.buildDays??21
+ return q.schedule??[{name:'자료 수집 및 기획',s:0,e:.14},{name:'디자인 시안',s:.1,e:.24},{name:'홈페이지 개발',s:.19,e:.48},...(q.recruitment?[{name:'채용 기능 개발',s:.33,e:.57}]:[]),...(q.lines.some(l=>l.name==='다국어 페이지·채용 안내')?[{name:'다국어 개발',s:.38,e:.62}]:[]),{name:'검색 최적화 설정',s:.48,e:.67},{name:'고객 검수 및 수정',s:.67,e:.9},{name:'최종 테스트 및 배포',s:.9,e:1}].map(t=>({name:t.name,start:Math.floor(t.s*days)+1,end:Math.ceil(t.e*days)}))
+}
+export function scheduleText(q:Quotation){return productionSchedule(q).map(t=>t.name+' : '+t.start+'~'+t.end+'일차').join('\n')}
 export function quoteTotals(q:Quotation){
  const initial=q.lines.filter(x=>x.kind!=='monthly').reduce((s,x)=>s+quoteLineAmount(x),0)
  const monthly=q.lines.filter(x=>x.kind==='monthly').reduce((s,x)=>s+quoteLineAmount(x),0)
  const total=initial+monthly*quotePaidMonths(q), tax=(n:number)=>q.vat?Math.round(n*.1):0
  const gross=initial+tax(initial),deposit=q.billing?Math.round(gross*q.billing.depositPercent/100):gross,middle=q.billing?Math.round(gross*q.billing.middlePercent/100):0
- return {initial,monthly,total,vat:tax(total),grand:total+tax(total),first:q.billing?deposit:initial+monthly+tax(initial+monthly),recurring:monthly+tax(monthly),deposit,middle,balance:gross-deposit-middle}
+ const installmentMonths=q.billing?.mode==='installment'?Math.max(1,q.billing.installmentMonths??12):0
+ const installment=installmentMonths?Math.floor(gross/installmentMonths):0,lastInstallment=installmentMonths?gross-installment*(installmentMonths-1):0
+ return {installmentMonths,installment,lastInstallment,initial,monthly,total,vat:tax(total),grand:total+tax(total),first:installmentMonths?installment:q.billing?.mode==='once'?gross:q.billing?deposit:initial+monthly+tax(initial+monthly),recurring:monthly+tax(monthly),deposit,middle,balance:gross-deposit-middle}
+}
+export function paymentSummary(q:Quotation){
+ const t=quoteTotals(q),m=(n:number)=>new Intl.NumberFormat('ko-KR').format(n)+'원'
+ if(t.installmentMonths)return '초기·추가 제작비 '+t.installmentMonths+'개월 분납 / 매월 '+m(t.installment)+' (마지막 회차 '+m(t.lastInstallment)+') / 월 관리비 별도 '+m(t.recurring)+' / 유상 관리 '+quotePaidMonths(q)+'개월. 제작비 분납은 착수월부터 매월 납부하며 중도 종료 시 미납 제작비 정산 조건은 별도 합의합니다.'
+ if(q.billing?.mode==='once')return '초기·추가 비용 일시불 '+m(t.first)+' / 월 관리비 '+m(t.recurring)+' / 유상 관리 '+quotePaidMonths(q)+'개월'
+ return q.billing?'계약금 '+m(t.deposit)+' / 중도금 '+m(t.middle)+' / 잔금 '+m(t.balance)+' / 월 관리비 '+m(t.recurring)+' / 유상 관리 '+quotePaidMonths(q)+'개월':'첫 결제 '+m(t.first)+' / 이후 월 '+m(t.recurring)
 }
 export function quoteServicesConsistent(q:Quotation){return q.channels.every(c=>channelAllowed(c,q))}
 export function validateQuotation(value:unknown):value is Quotation{
@@ -32,6 +46,9 @@ export function validateQuotation(value:unknown):value is Quotation{
  if(!Array.isArray(q.channels)||q.channels.length>20||q.channels.some(x=>typeof x!=='string'||x.length>100))return false
  if(q.contractDraft){const d=q.contractDraft;if(typeof d!=='object'||!['individual','corporate'].includes(d.customerType)||!['representative','delegate'].includes(d.authority)||!['basic','identity'].includes(d.authentication)||typeof d.publishing!=='boolean'||typeof d.sealPreview!=='boolean'||['businessNumber','representative','signer','position','authorityEvidence','media','usage','revenue','afterEnd','termination'].some(k=>typeof (d as any)[k]!=='string'||(d as any)[k].length>10000))return false}
  if(q.billing){const b=q.billing;if(![b.depositPercent,b.middlePercent,b.freeMonths,b.buildDays].every(Number.isSafeInteger)||b.depositPercent<0||b.middlePercent<0||b.depositPercent+b.middlePercent>100||b.freeMonths<0||b.freeMonths>q.months||b.buildDays<1||b.buildDays>1000)return false}
+ if(q.billing?.mode!==undefined&&!['once','staged','installment'].includes(q.billing.mode))return false
+ if(q.billing?.mode==='installment'&&(!Number.isSafeInteger(q.billing.installmentMonths)||q.billing.installmentMonths!<2||q.billing.installmentMonths!>120))return false
+ if(q.schedule!==undefined&&(!Array.isArray(q.schedule)||q.schedule.length>30||q.schedule.some(t=>!t||typeof t.name!=='string'||!t.name.trim()||t.name.length>200||!Number.isSafeInteger(t.start)||!Number.isSafeInteger(t.end)||t.start<1||t.end<t.start||t.end>(q.billing?.buildDays??21))))return false
  if(!Array.isArray(q.lines)||!q.lines.length||q.lines.length>30)return false
  return q.lines.every(x=>x&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=200&&['initial','monthly','extra'].includes(x.kind)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1&&x.quantity<=1000&&Number.isSafeInteger(x.price)&&x.price>=0&&x.price<=100000000&&(x.discountPercent===undefined||Number.isSafeInteger(x.discountPercent)&&x.discountPercent>=0&&x.discountPercent<=100))
 }
