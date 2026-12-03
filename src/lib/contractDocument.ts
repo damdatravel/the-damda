@@ -1,10 +1,10 @@
-import {Quotation,quoteTotals,quoteLineAmount,quotePaidMonths,paymentSummary,scheduleText,quoteServiceName,hasWebsiteServices} from './quotation'
+import {Quotation,quoteTotals,quoteLineAmount,paymentSummary,scheduleText,quoteServiceName,hasWebsiteServices} from './quotation'
 export function contractText(q:Quotation){
  const d=q.contractDraft!,t=quoteTotals(q),money=(n:number)=>new Intl.NumberFormat('ko-KR').format(n)+'원'
  return [hasWebsiteServices(q)?quoteServiceName(q)+' 계약서':'담다 디스커버리 서비스 계약서',`기준 견적: ${q.number} / 작성일 ${q.date}`,`제공자: 주식회사 더담다 / 대표 김봉근`, `고객: ${q.customer} (${d.customerType==='corporate'?'법인':'개인사업자'}) / 사업자등록번호 ${d.businessNumber}`,`대표자: ${d.representative} / 서명자: ${d.signer} / 직책: ${d.position||'대표자'}`,`서명 권한: ${d.authority==='representative'?'대표자 직접 서명':d.authorityEvidence}`,
  '1. 제공 업무와 관리 범위',q.scope,`홈페이지 ${q.websites}개`+(q.ai||q.naver?` / 질문·검색어 ${q.queries}개 / 채널 ${q.channels.join(', ')}`:''),`${q.ai||q.naver?'측정 '+q.frequency+' / ':''}보고 ${q.reportFrequency||'제공 범위에 따름'} / 상담 ${q.consultation}`,q.billing?`제작기간 ${q.billing.buildDays}일 / 관리 시작 ${q.startDate||'협의'} / 관리기간 ${q.months}개월 (무상 ${q.billing.freeMonths}개월)`:`시작 ${q.startDate} / 계약 기간 ${q.months}개월`,
  scheduleText(q)?'제작 스케줄 (착수일 기준)\n'+scheduleText(q)+'\n필수 자료 수령 및 첫 제작비 납부 후 착수하며 고객 검수 지연 시 협의합니다.':'',
- '2. 비용 및 결제',...q.lines.map(l=>`${l.name} / ${l.kind==='monthly'?'매월':l.kind==='initial'?'초기':'일회성'} / 수량 ${l.quantity} × 단가 ${money(l.price)}${l.discountPercent?` / 할인 ${l.discountPercent}% / 적용 금액 ${money(quoteLineAmount(l))}`:''}`),`기간 합계 ${money(t.grand)} (${q.vat?'부가세 포함':'부가세 미가산'}) / ${paymentSummary(q)}}`,q.payment,
+ '2. 비용 및 결제',...q.lines.map(l=>`${l.name} / ${l.kind==='monthly'?'매월':l.kind==='initial'?'초기':'일회성'} / 수량 ${l.quantity} × 단가 ${money(l.price)}${l.discountPercent?` / 할인 ${l.discountPercent}% / 적용 금액 ${money(quoteLineAmount(l))}`:''}`),`기간 합계 ${money(t.grand)} (${q.vat?'부가세 포함':'부가세 미가산'}) / ${paymentSummary(q)}`,q.payment,
  '3. 고객 협조 및 사실 확인',q.cooperation,
  '4. 콘텐츠 사용과 매체 운영',...(d.publishing?[d.media,d.usage,d.revenue,d.afterEnd]:['더담다 소유 매체 게시·수익화는 이 계약에 포함하지 않습니다. 별도 합의 후 진행합니다.']),
  '5. 종료·정산·자료 인계',d.termination,
