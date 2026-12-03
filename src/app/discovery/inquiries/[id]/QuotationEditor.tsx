@@ -29,20 +29,20 @@ export default function QuotationEditor({id,initial,storageReady,initiallyOpen=f
  const [proposals,setProposals]=useState<WorkProposal[]>([]),[prices,setPrices]=useState<Record<string,string>>({}),[proposalError,setProposalError]=useState('')
  useEffect(()=>{if(open)fetch(`/api/discovery/inquiries/${id}/work-proposals`,{cache:'no-store'}).then(async r=>{const j=await r.json();if(!r.ok)throw Error(j.error);setProposals(j.proposals||[])}).catch(e=>setProposalError(e.message))},[open,id])
  function addWork(p:WorkProposal){const price=Number(prices[p.key]);if(!Number.isSafeInteger(price)||price<=0||price>100000000){setProposalError('추가 작업 단가를 1원 이상 정수로 입력해 주세요.');return}if(q.lines.length>=30){setProposalError('비용 항목은 최대 30개입니다.');return}const tag=`[작업 제안 ${p.key}]`;if(q.notes.includes(tag)){setProposalError('이미 이 견적에 추가한 작업입니다.');return}setQ(old=>({...old,lines:[...old.lines,{name:p.name.slice(0,200),kind:'extra',quantity:p.quantity,price}],scope:(old.scope+'\n\n'+p.name+' · '+p.channel+' · '+p.quantity+p.unit+'\n작업물: '+p.deliverable+'\n완료 기준: '+p.completion).slice(0,10000),notes:(old.notes+'\n'+tag+' 분석 #'+p.sourceId+' · 선택 이유: '+p.reason+' · 기존 계약 포함 여부 확인 및 고객 승인 후 실행').slice(0,10000)}));setDirty(true);setProposalError('');setMessage('견적 초안에 추가했습니다. 기존 계약 포함 여부와 비용·범위를 검토하고 저장하세요.')}
- function addOptional(work:typeof optionalWorks[number]){
+ function addOptional(work:typeof optionalWorks[number],desired?:boolean){
   const existing=q.lines.find(l=>l.name===work.name)
   const key=(Object.keys(serviceWorks) as ServiceKey[]).find(k=>serviceWorks[k]===work.name)
-  const checked=!existing
+  const checked=desired??!existing
   if(!checked&&q.lines.length===1){setMessage('최소 한 개의 비용 항목을 유지해야 합니다.');return}
   if(checked&&q.lines.length>=30){setMessage('비용 항목은 최대 30개입니다.');return}
   const legacy=checked&&(key==='ai'||key==='naver')?q.lines.find(l=>l.name==='월 검색 관리비'):undefined
-  if(legacy&&legacy.price!==0&&!window.confirm('기존 통합 검색 관리비를 개별 항목으로 전환합니다. 기존 금액은 이번 선택 항목으로 이전되며, 두 서비스의 금액을 직접 확인해 주세요.'))return
+  if(legacy&&legacy.price!==0)setMessage('기존 통합 검색 관리비를 선택 항목으로 이전했습니다. 금액을 확인하세요.')
   if(existing)setRemoved(old=>({...old,[work.name]:existing}))
   const next={...q,lines:checked?[...q.lines.filter(l=>l!==legacy),legacy?{...legacy,name:work.name}:removed[work.name]??{name:work.name,kind:work.kind,quantity:1,price:0}]:q.lines.filter(l=>l.name!==work.name),...(key?{[key]:checked}:{})}
   const detail=work.name+'\n'+work.detail
   next.scope=checked?(next.scope.includes(detail)?next.scope:(next.scope+'\n\n'+detail).slice(0,10000)):next.scope.replace(detail,'').trim()
   next.channels=next.channels.filter(c=>channelAllowed(c,next))
-  setQ(next);setDirty(true);setMessage(checked?'항목을 선택했습니다.':'항목을 해제했습니다. 직접 작성한 업무 범위도 확인해 주세요.')
+  setQ(next);setDirty(true);setMessage(legacy&&legacy.price!==0?'기존 통합 검색 관리비를 선택 항목으로 이전했습니다. 금액을 확인하세요.':checked?'항목을 선택했습니다.':'항목을 해제했습니다. 직접 작성한 업무 범위도 확인해 주세요.')
  }
  function removeLine(i:number){
   const line=q.lines[i],work=optionalWorks.find(w=>w.name===line.name)
@@ -56,7 +56,7 @@ export default function QuotationEditor({id,initial,storageReady,initiallyOpen=f
  function serviceToggle(key:ServiceKey,checked:boolean){
   const work=optionalWorks.find(w=>w.name===serviceWorks[key])!
   const exists=q.lines.some(l=>l.name===work.name)
-  if(exists!==checked){addOptional(work);return}
+  if(exists!==checked){addOptional(work,checked);return}
   const next={...q,[key]:checked};setQ({...next,channels:next.channels.filter(c=>channelAllowed(c,next))});setDirty(true)
  }
  function websiteDraft(){
