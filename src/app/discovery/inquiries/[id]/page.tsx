@@ -9,7 +9,7 @@ import {consultationScope} from '../../../../lib/consultationScope'
 import InquiryActions from './InquiryActions'
 import {requireStaff} from '../../../../lib/requireStaff'
 import QuotationEditor from './QuotationEditor'
-import {Quotation,validateQuotation} from '../../../../lib/quotation'
+import {Quotation,validateQuotation,hasWebsiteServices} from '../../../../lib/quotation'
 
 export const dynamic='force-dynamic'
 export const revalidate=0
@@ -76,7 +76,7 @@ export default async function InquiryPage({params,searchParams}:{params:{id:stri
    {inquiry.concerns?.length?<div className="mt-6"><p className="text-sm font-bold">현재 고민</p><div className="mt-2 flex flex-wrap gap-2">{inquiry.concerns.map(x=><span key={x} className="rounded-full bg-gray-100 px-3 py-1 text-xs">{x}</span>)}</div></div>:null}
    {inquiry.message&&<div className="mt-6"><p className="text-sm font-bold">추가 전달 내용</p><p className="mt-2 whitespace-pre-wrap rounded-xl bg-gray-50 p-4 text-sm leading-6 text-gray-600">{inquiry.message}</p></div>}
    </div>
-   <InquiryActions id={inquiry.id} status={inquiry.status} projectId={inquiry.project_id} services={consultationScope(report?.website_snapshot,inquiry.concerns)} quoteServices={validateQuotation(savedQuote.document)?{ai:savedQuote.document.ai,naver:savedQuote.document.naver}:undefined}/>
+   <InquiryActions id={inquiry.id} status={inquiry.status} projectId={inquiry.project_id} services={consultationScope(report?.website_snapshot,inquiry.concerns)} quoteServices={validateQuotation(savedQuote.document)?{ai:savedQuote.document.ai,naver:savedQuote.document.naver,website:hasWebsiteServices(savedQuote.document)}:undefined}/>
   </section>
   <EngagementEditor id={inquiry.id} mainServices={inquiry.main_services} contracted={!!inquiry.project_id}/>
   <QuotationEditor id={inquiry.id} initial={initialQuote} storageReady={savedQuote.ready} initiallyOpen={searchParams.quote==='1'}/>

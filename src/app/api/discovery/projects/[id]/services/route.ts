@@ -9,8 +9,8 @@ export async function PATCH(req:Request,{params}:{params:{id:string}}){
  const {data:user,error:authError}=await auth.auth.getUser(token)
  if(authError||!user.user)return NextResponse.json({error:'직원 로그인이 필요합니다.'},{status:401})
  const id=Number(params.id),body=await req.json().catch(()=>({}))
- if(!Number.isInteger(id)||id<1||typeof body.ai_management!=='boolean'||typeof body.naver_management!=='boolean'||(!body.ai_management&&!body.naver_management))return NextResponse.json({error:'AI 관리 또는 네이버 관리 중 하나 이상을 선택해 주세요.'},{status:400})
+ if(!Number.isInteger(id)||id<1||typeof body.ai_management!=='boolean'||typeof body.naver_management!=='boolean'||(body.website_management!==undefined&&typeof body.website_management!=='boolean')||(!body.ai_management&&!body.naver_management&&!body.website_management))return NextResponse.json({error:'이용할 서비스를 하나 이상 선택해 주세요.'},{status:400})
  const s=createClient(url,service,{auth:{persistSession:false}})
- const {data,error}=await s.from('discovery_projects').update({ai_management:body.ai_management,naver_management:body.naver_management}).eq('id',id).select('id,ai_management,naver_management').single()
+ const {data,error}=await s.from('discovery_projects').update({ai_management:body.ai_management,naver_management:body.naver_management,...(body.website_management!==undefined?{website_management:body.website_management}:{})}).eq('id',id).select('*').single()
  return error?NextResponse.json({error:error.message},{status:500}):NextResponse.json({project:data})
 }

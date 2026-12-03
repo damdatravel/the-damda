@@ -1,13 +1,16 @@
 export const quoteStatuses={draft:'초안',sent:'전달',negotiating:'협의 중',accepted:'수락',closed:'종료'}
 export type QuoteLine={name:string;kind:'initial'|'monthly'|'extra';quantity:number;price:number}
 export type ContractDraft={customerType:'individual'|'corporate';businessNumber:string;representative:string;signer:string;position:string;authority:'representative'|'delegate';authorityEvidence:string;publishing:boolean;media:string;usage:string;revenue:string;afterEnd:string;termination:string;authentication:'basic'|'identity';sealPreview:boolean}
-export type Quotation={contractDraft?:ContractDraft;number:string;date:string;validUntil:string;customer:string;contact:string;phone:string;email:string;website:string;ai:boolean;naver:boolean;situation:string;priorities:string;purpose:string;websites:number;queries:number;channels:string[];frequency:string;reportFrequency:string;consultation:string;startDate:string;months:number;scope:string;cooperation:string;payment:string;notes:string;vat:boolean;status:keyof typeof quoteStatuses;lines:QuoteLine[]}
+export type Quotation={websiteBuild?:boolean;recruitment?:boolean;maintenance?:boolean;contractDraft?:ContractDraft;number:string;date:string;validUntil:string;customer:string;contact:string;phone:string;email:string;website:string;ai:boolean;naver:boolean;situation:string;priorities:string;purpose:string;websites:number;queries:number;channels:string[];frequency:string;reportFrequency:string;consultation:string;startDate:string;months:number;scope:string;cooperation:string;payment:string;notes:string;vat:boolean;status:keyof typeof quoteStatuses;lines:QuoteLine[]}
 export const quotationChannels=['네이버 AI 브리핑 화면 확인','네이버 쇼핑 AI 화면 확인','네이버 웹문서','네이버 블로그','네이버 카페','네이버 지역','네이버 쇼핑','네이버 검색어 트렌드','Gemini API','OpenAI API','Perplexity API','Claude API','Meta Model API','Meta AI 화면 확인','ChatGPT 수동 확인','구글 검색 수동 확인']
 export function channelAllowed(channel:string,scope:{ai:boolean;naver:boolean}){return quotationChannels.includes(channel)&&(channel.startsWith('네이버')?scope.naver:scope.ai)}
 export function changeQuoteServices(q:Quotation,ai:boolean,naver:boolean):Quotation{
  const narrowed=q.ai&&!ai||q.naver&&!naver
  return {...q,ai,naver,channels:q.channels.filter(c=>channelAllowed(c,{ai,naver})),...(narrowed?{situation:'',priorities:''}:{}),scope:`홈페이지 점검, ${ai&&naver?'네이버 검색어·AI 질문':naver?'네이버 검색어':'AI 질문'} 선정, 선택 채널 측정, 결과 분석, 개선안 제안 및 재측정.\n홈페이지 수정·콘텐츠 제작·게시·개발 작업은 별도 견적이며, 포함하는 작업은 본 견적에 명시합니다.`}
 }
+export function hasWebsiteServices(q:Pick<Quotation,'websiteBuild'|'recruitment'|'maintenance'>){return q.websiteBuild===true||q.recruitment===true||q.maintenance===true}
+export function quoteServiceName(q:Quotation){return [q.websiteBuild&&'홈페이지 제작',q.recruitment&&'채용 기능',q.maintenance&&'홈페이지 유지관리',q.ai&&'AI 검색 관리',q.naver&&'네이버 검색 관리'].filter(Boolean).join(' · ')}
+export function quoteContractTitle(q:Quotation){return hasWebsiteServices(q)?quoteServiceName(q)+' 계약서':'검색·AI 발견 관리 서비스 계약서'}
 export function quoteTotals(q:Quotation){
  const initial=q.lines.filter(x=>x.kind!=='monthly').reduce((s,x)=>s+x.quantity*x.price,0)
  const monthly=q.lines.filter(x=>x.kind==='monthly').reduce((s,x)=>s+x.quantity*x.price,0)
@@ -20,7 +23,8 @@ export function validateQuotation(value:unknown):value is Quotation{
  const q=value as Quotation
  const strings=['number','date','validUntil','customer','contact','phone','email','website','situation','priorities','purpose','frequency','reportFrequency','consultation','startDate','scope','cooperation','payment','notes'] as const
  if(strings.some(k=>typeof q[k]!=='string'||q[k].length>10000)||!q.customer.trim()||!q.number.trim())return false
- if(typeof q.ai!=='boolean'||typeof q.naver!=='boolean'||(!q.ai&&!q.naver)||typeof q.vat!=='boolean'||!Object.hasOwn(quoteStatuses,q.status))return false
+ if(typeof q.ai!=='boolean'||typeof q.naver!=='boolean'||(!q.ai&&!q.naver&&!hasWebsiteServices(q))||typeof q.vat!=='boolean'||!Object.hasOwn(quoteStatuses,q.status))return false
+ if(['websiteBuild','recruitment','maintenance'].some(k=>(q as any)[k]!==undefined&&typeof (q as any)[k]!=='boolean'))return false
  if(![q.websites,q.queries,q.months].every(n=>Number.isSafeInteger(n)&&n>=1&&n<=1000))return false
  if(!Array.isArray(q.channels)||q.channels.length>20||q.channels.some(x=>typeof x!=='string'||x.length>100))return false
  if(q.contractDraft){const d=q.contractDraft;if(typeof d!=='object'||!['individual','corporate'].includes(d.customerType)||!['representative','delegate'].includes(d.authority)||!['basic','identity'].includes(d.authentication)||typeof d.publishing!=='boolean'||typeof d.sealPreview!=='boolean'||['businessNumber','representative','signer','position','authorityEvidence','media','usage','revenue','afterEnd','termination'].some(k=>typeof (d as any)[k]!=='string'||(d as any)[k].length>10000))return false}
