@@ -35,9 +35,10 @@ export default function QuotationEditor({id,initial,storageReady,initiallyOpen=f
   const checked=!existing
   if(!checked&&q.lines.length===1){setMessage('최소 한 개의 비용 항목을 유지해야 합니다.');return}
   if(checked&&q.lines.length>=30){setMessage('비용 항목은 최대 30개입니다.');return}
-  if(key&&(key==='ai'||key==='naver')&&q.lines.some(l=>l.name==='월 검색 관리비')){setMessage('기존 통합 월 검색 관리비가 있습니다. 중복 청구 방지를 위해 해당 항목을 먼저 정리해 주세요.');return}
+  const legacy=checked&&(key==='ai'||key==='naver')?q.lines.find(l=>l.name==='월 검색 관리비'):undefined
+  if(legacy&&legacy.price!==0&&!window.confirm('기존 통합 검색 관리비를 개별 항목으로 전환합니다. 기존 금액은 이번 선택 항목으로 이전되며, 두 서비스의 금액을 직접 확인해 주세요.'))return
   if(existing)setRemoved(old=>({...old,[work.name]:existing}))
-  const next={...q,lines:checked?[...q.lines,removed[work.name]??{name:work.name,kind:work.kind,quantity:1,price:0}]:q.lines.filter(l=>l.name!==work.name),...(key?{[key]:checked}:{})}
+  const next={...q,lines:checked?[...q.lines.filter(l=>l!==legacy),legacy?{...legacy,name:work.name}:removed[work.name]??{name:work.name,kind:work.kind,quantity:1,price:0}]:q.lines.filter(l=>l.name!==work.name),...(key?{[key]:checked}:{})}
   const detail=work.name+'\n'+work.detail
   next.scope=checked?(next.scope.includes(detail)?next.scope:(next.scope+'\n\n'+detail).slice(0,10000)):next.scope.replace(detail,'').trim()
   next.channels=next.channels.filter(c=>channelAllowed(c,next))
@@ -55,9 +56,6 @@ export default function QuotationEditor({id,initial,storageReady,initiallyOpen=f
  function serviceToggle(key:ServiceKey,checked:boolean){
   const work=optionalWorks.find(w=>w.name===serviceWorks[key])!
   const exists=q.lines.some(l=>l.name===work.name)
-  if((key==='ai'||key==='naver')&&q.lines.some(l=>l.name==='월 검색 관리비')){
-   const next={...q,[key]:checked};setQ({...next,channels:next.channels.filter(c=>channelAllowed(c,next))});setDirty(true);setMessage('기존 통합 검색 관리비는 유지됩니다. 비용 범위를 확인하세요.');return
-  }
   if(exists!==checked){addOptional(work);return}
   const next={...q,[key]:checked};setQ({...next,channels:next.channels.filter(c=>channelAllowed(c,next))});setDirty(true)
  }
