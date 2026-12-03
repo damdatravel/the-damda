@@ -1,7 +1,7 @@
 export const quoteStatuses={draft:'초안',sent:'전달',negotiating:'협의 중',accepted:'수락',closed:'종료'}
-export type QuoteLine={name:string;kind:'initial'|'monthly'|'extra';quantity:number;price:number}
+export type QuoteLine={name:string;kind:'initial'|'monthly'|'extra';quantity:number;price:number;discountPercent?:number}
 export type ContractDraft={customerType:'individual'|'corporate';businessNumber:string;representative:string;signer:string;position:string;authority:'representative'|'delegate';authorityEvidence:string;publishing:boolean;media:string;usage:string;revenue:string;afterEnd:string;termination:string;authentication:'basic'|'identity';sealPreview:boolean}
-export type Quotation={websiteBuild?:boolean;recruitment?:boolean;maintenance?:boolean;contractDraft?:ContractDraft;number:string;date:string;validUntil:string;customer:string;contact:string;phone:string;email:string;website:string;ai:boolean;naver:boolean;situation:string;priorities:string;purpose:string;websites:number;queries:number;channels:string[];frequency:string;reportFrequency:string;consultation:string;startDate:string;months:number;scope:string;cooperation:string;payment:string;notes:string;vat:boolean;status:keyof typeof quoteStatuses;lines:QuoteLine[]}
+export type Quotation={billing?:{depositPercent:number;middlePercent:number;freeMonths:number;buildDays:number};websiteBuild?:boolean;recruitment?:boolean;maintenance?:boolean;contractDraft?:ContractDraft;number:string;date:string;validUntil:string;customer:string;contact:string;phone:string;email:string;website:string;ai:boolean;naver:boolean;situation:string;priorities:string;purpose:string;websites:number;queries:number;channels:string[];frequency:string;reportFrequency:string;consultation:string;startDate:string;months:number;scope:string;cooperation:string;payment:string;notes:string;vat:boolean;status:keyof typeof quoteStatuses;lines:QuoteLine[]}
 export const quotationChannels=['네이버 AI 브리핑 화면 확인','네이버 쇼핑 AI 화면 확인','네이버 웹문서','네이버 블로그','네이버 카페','네이버 지역','네이버 쇼핑','네이버 검색어 트렌드','Gemini API','OpenAI API','Perplexity API','Claude API','Meta Model API','Meta AI 화면 확인','ChatGPT 수동 확인','구글 검색 수동 확인']
 export function channelAllowed(channel:string,scope:{ai:boolean;naver:boolean}){return quotationChannels.includes(channel)&&(channel.startsWith('네이버')?scope.naver:scope.ai)}
 export function changeQuoteServices(q:Quotation,ai:boolean,naver:boolean):Quotation{
@@ -11,11 +11,14 @@ export function changeQuoteServices(q:Quotation,ai:boolean,naver:boolean):Quotat
 export function hasWebsiteServices(q:Pick<Quotation,'websiteBuild'|'recruitment'|'maintenance'>){return q.websiteBuild===true||q.recruitment===true||q.maintenance===true}
 export function quoteServiceName(q:Quotation){return [q.websiteBuild&&'홈페이지 제작',q.recruitment&&'채용 기능',q.maintenance&&'홈페이지 유지관리',q.ai&&'AI 검색 관리',q.naver&&'네이버 검색 관리'].filter(Boolean).join(' · ')}
 export function quoteContractTitle(q:Quotation){return hasWebsiteServices(q)?quoteServiceName(q)+' 계약서':'검색·AI 발견 관리 서비스 계약서'}
+export function quoteLineAmount(l:QuoteLine){return Math.round(l.quantity*l.price*(100-(l.discountPercent??0))/100)}
+export function quotePaidMonths(q:Quotation){return Math.max(0,q.months-(q.billing?.freeMonths??0))}
 export function quoteTotals(q:Quotation){
- const initial=q.lines.filter(x=>x.kind!=='monthly').reduce((s,x)=>s+x.quantity*x.price,0)
- const monthly=q.lines.filter(x=>x.kind==='monthly').reduce((s,x)=>s+x.quantity*x.price,0)
- const total=initial+monthly*q.months, tax=(n:number)=>q.vat?Math.round(n*.1):0
- return {initial,monthly,total,vat:tax(total),grand:total+tax(total),first:initial+monthly+tax(initial+monthly),recurring:monthly+tax(monthly)}
+ const initial=q.lines.filter(x=>x.kind!=='monthly').reduce((s,x)=>s+quoteLineAmount(x),0)
+ const monthly=q.lines.filter(x=>x.kind==='monthly').reduce((s,x)=>s+quoteLineAmount(x),0)
+ const total=initial+monthly*quotePaidMonths(q), tax=(n:number)=>q.vat?Math.round(n*.1):0
+ const gross=initial+tax(initial),deposit=q.billing?Math.round(gross*q.billing.depositPercent/100):gross,middle=q.billing?Math.round(gross*q.billing.middlePercent/100):0
+ return {initial,monthly,total,vat:tax(total),grand:total+tax(total),first:q.billing?deposit:initial+monthly+tax(initial+monthly),recurring:monthly+tax(monthly),deposit,middle,balance:gross-deposit-middle}
 }
 export function quoteServicesConsistent(q:Quotation){return q.channels.every(c=>channelAllowed(c,q))}
 export function validateQuotation(value:unknown):value is Quotation{
@@ -28,6 +31,7 @@ export function validateQuotation(value:unknown):value is Quotation{
  if(![q.websites,q.queries,q.months].every(n=>Number.isSafeInteger(n)&&n>=1&&n<=1000))return false
  if(!Array.isArray(q.channels)||q.channels.length>20||q.channels.some(x=>typeof x!=='string'||x.length>100))return false
  if(q.contractDraft){const d=q.contractDraft;if(typeof d!=='object'||!['individual','corporate'].includes(d.customerType)||!['representative','delegate'].includes(d.authority)||!['basic','identity'].includes(d.authentication)||typeof d.publishing!=='boolean'||typeof d.sealPreview!=='boolean'||['businessNumber','representative','signer','position','authorityEvidence','media','usage','revenue','afterEnd','termination'].some(k=>typeof (d as any)[k]!=='string'||(d as any)[k].length>10000))return false}
+ if(q.billing){const b=q.billing;if(![b.depositPercent,b.middlePercent,b.freeMonths,b.buildDays].every(Number.isSafeInteger)||b.depositPercent<0||b.middlePercent<0||b.depositPercent+b.middlePercent>100||b.freeMonths<0||b.freeMonths>q.months||b.buildDays<1||b.buildDays>1000)return false}
  if(!Array.isArray(q.lines)||!q.lines.length||q.lines.length>30)return false
- return q.lines.every(x=>x&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=200&&['initial','monthly','extra'].includes(x.kind)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1&&x.quantity<=1000&&Number.isSafeInteger(x.price)&&x.price>=0&&x.price<=100000000)
+ return q.lines.every(x=>x&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=200&&['initial','monthly','extra'].includes(x.kind)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1&&x.quantity<=1000&&Number.isSafeInteger(x.price)&&x.price>=0&&x.price<=100000000&&(x.discountPercent===undefined||Number.isSafeInteger(x.discountPercent)&&x.discountPercent>=0&&x.discountPercent<=100))
 }
