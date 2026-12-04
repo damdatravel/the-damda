@@ -54,3 +54,6 @@ export function validateQuotation(value:unknown):value is Quotation{
  if(!Array.isArray(q.lines)||!q.lines.length||q.lines.length>30)return false
  return q.lines.every(x=>x&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=200&&['initial','monthly','extra'].includes(x.kind)&&Number.isSafeInteger(x.quantity)&&x.quantity>=1&&x.quantity<=1000&&Number.isSafeInteger(x.price)&&x.price>=0&&x.price<=100000000&&(x.discountPercent===undefined||Number.isSafeInteger(x.discountPercent)&&x.discountPercent>=0&&x.discountPercent<=100))
 }
+
+export const standardQuotePrices:Record<string,number>={'홈페이지 신규 제작':5000000,'채용 공고·간편 지원 기능':1000000,'다국어 페이지·채용 안내':1000000,'홈페이지 월 유지관리':200000,'AI 검색 관리비':100000,'네이버 검색 관리비':100000,'일반 추가 페이지':150000,'맞춤 디자인 추가 페이지':300000,'고급 인터랙션 추가 페이지':500000,'일반 게시판 추가':200000,'맞춤 신청·접수 기능':500000}
+export const websitePagePolicy='기본 15페이지 포함: 메인 1, 회사 소개 4, 사업 영역 4, 실적 1, 고객지원 3, 정책 2. 고객과 협의하여 구성을 변경할 수 있습니다. PC·모바일 반응형 화면은 동일 페이지이며 동일 게시판의 개별 게시물은 별도 제작 페이지로 산정하지 않습니다. 추가 페이지는 유형별 수량과 단가로 별도 산정합니다.'
