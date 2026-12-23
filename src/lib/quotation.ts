@@ -1,3 +1,4 @@
+export const paymentAccountNotice='입금 계좌: 국민은행 196201-04-334597 / 예금주: 주식회사 더담다'
 export const quoteStatuses={draft:'초안',sent:'전달',negotiating:'협의 중',accepted:'수락',closed:'종료'}
 export type QuoteLine={name:string;kind:'initial'|'monthly'|'extra';quantity:number;price:number;discountPercent?:number}
 export type ContractDraft={customerType:'individual'|'corporate';businessNumber:string;representative:string;signer:string;position:string;authority:'representative'|'delegate';authorityEvidence:string;publishing:boolean;media:string;usage:string;revenue:string;afterEnd:string;termination:string;authentication:'basic'|'identity';sealPreview:boolean}

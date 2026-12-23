@@ -33,3 +33,17 @@ assert(text.includes('페이지·기능·작동 여부'))
 assert(!text.includes('합의한 질문과 채널'))
 assert(!text.includes('질문·검색어 3개'))
 console.log('Passed: website-only and mixed quotes, invalid service flags, channel isolation, recurring totals and website contract terms.')
+
+// The signed document must retain its own payment instructions across later changes.
+const paper={exports:{},require:name=>{if(name==='./quotation')return box.exports;throw Error(name)}}
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/contractPresentation.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,paper)
+const notice=box.exports.paymentAccountNotice
+assert(text.includes(notice))
+const render=body=>paper.exports.contractBody({quote:{...website,contractDraft:d},text:body,status:'signed'})
+assert(render(text).includes(notice))
+assert(!render(text.replace(notice,'')).includes('196201-04-334597'))
+const previous='입금 계좌: 이전은행 12345 / 예금주: 이전 예금주'
+assert(render(text.replace(notice,previous)).includes(previous))
+assert(!render(text.replace(notice,previous)).includes('196201-04-334597'))
+assert(paper.exports.contractPrintHtml({quote:{...website,contractDraft:d},text,status:'signed'}).includes(notice))
+console.log('Passed: payment account in new contracts and printable output; legacy and historical bank details preserved.')
